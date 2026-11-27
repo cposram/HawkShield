@@ -1,8 +1,8 @@
-name: Build HawkShield Android APK
+name: Build AnGeShield Release APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
@@ -19,16 +19,37 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Gradle
+      - name: Setup Gradle 8.5
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.5'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Prepare Release Signing Keystore
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/release.jks
+          else
+            keytool -genkeypair -v \
+              -keystore app/release.jks \
+              -storepass "${{ secrets.KEYSTORE_PASSWORD || 'AnGeShield2026' }}" \
+              -keypass "${{ secrets.KEY_PASSWORD || 'AnGeShield2026' }}" \
+              -alias "${{ secrets.KEY_ALIAS || 'angeshield' }}" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=AnGeShield, OU=PersonalSecurity, O=AnGe, L=Kaohsiung, ST=Taiwan, C=TW"
+          fi
 
-      - name: Upload HawkShield APK
+      - name: Build Release APK
+        env:
+          KEYSTORE_FILE: release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'AnGeShield2026' }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'angeshield' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'AnGeShield2026' }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HawkShield-Security-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: AnGeShield-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
